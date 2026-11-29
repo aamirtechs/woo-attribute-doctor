@@ -704,6 +704,25 @@ class TestRender(unittest.TestCase):
 class TestCli(unittest.TestCase):
     """Exit codes, --out, and argument errors behave."""
 
+    def test_attribute_filter_matches_name_case_insensitively(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sample = os.path.join(base, "examples", "sample.csv")
+        for name in ("Color", "cOlOr"):
+            with self.subTest(name=name):
+                code, out, err = run_cli(
+                    sample, "--attribute", name, "--json",
+                    "--as-of", "2026-11-29")
+                self.assertEqual((code, err), (0, ""))
+                report = json.loads(out)
+                self.assertEqual(report["terms"], 8)
+                self.assertEqual((report["errors"], report["warnings"]), (5, 1))
+                self.assertEqual([row["attribute"] for row in report["per_attribute"]],
+                                 ["Color"])
+                self.assertCountEqual(
+                    [finding["rule"] for finding in report["findings"]],
+                    ["invalid-slug", "duplicate-term", "inconsistent-slug",
+                     "empty-term", "single-product-term", "duplicate-slug"])
+
     def test_check_fails_on_errors(self):
         path = write_csv(HEADER + row(count="0"))
         try:

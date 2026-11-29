@@ -227,7 +227,7 @@ def fmt_date(moment):
     return moment.strftime("%Y-%m-%d")
 
 
-def parse_csv(path, as_of):
+def parse_csv(path, as_of, attribute_filter=None):
     """Parse a WooCommerce attributes CSV export.
 
     Returns (terms, attributes, findings). Each term is a
@@ -238,6 +238,7 @@ def parse_csv(path, as_of):
     Rows with the wrong number of fields are reported as
     malformed-row errors and skipped, never a crash. A
     UTF-8 BOM header is handled. Extra columns are ignored.
+    If supplied, attribute_filter selects a name without regard to case.
     """
     findings = []
     terms = []
@@ -280,8 +281,15 @@ def parse_csv(path, as_of):
         modified_column = find_column(
             header, ("last_modified", "modified", "updated",
                      "last_updated"))
+        attribute_index = header.index(attribute_column)
+        selected = (attribute_filter.casefold()
+                    if attribute_filter is not None else None)
         for line_number, row in enumerate(reader, start=2):
             if not row or all(not cell.strip() for cell in row):
+                continue
+            if selected is not None and (
+                    len(row) <= attribute_index
+                    or row[attribute_index].strip().casefold() != selected):
                 continue
             if len(row) != len(header):
                 findings.append(Finding(
@@ -640,6 +648,8 @@ def build_parser():
                         help="date to compare last modified "
                         "dates against, for example 2026-11-29 "
                         "(default: now)")
+    parser.add_argument("--attribute", metavar="NAME",
+                        help="audit only this attribute (case-insensitive)")
     parser.add_argument("--json", action="store_true",
                         help="emit JSON instead of text")
     parser.add_argument("--check", action="store_true",
@@ -663,7 +673,8 @@ def main(argv=None):
                   % args.as_of, file=sys.stderr)
             return 2
     try:
-        terms, attributes, findings = parse_csv(args.csv_file, as_of)
+        terms, attributes, findings = parse_csv(
+            args.csv_file, as_of, attribute_filter=args.attribute)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2

@@ -290,6 +290,7 @@ to a file.
 | --- | --- |
 | `--min-products` | Minimum products a term should be used on; terms used on more than one but fewer than this many products are flagged (default: 0, off) |
 | `--as-of` | Date to compare last modified dates against, for example 2026-11-29 (default: now) |
+| `--attribute NAME` | Audit only the attribute with this name (case-insensitive); omit it to audit all attributes |
 | `--json` | Emit JSON instead of text |
 | `--check` | Exit 1 if any error is found |
 | `--strict` | With --check, also exit 1 on warnings |
