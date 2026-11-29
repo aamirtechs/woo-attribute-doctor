@@ -220,6 +220,12 @@ Season       global          0        0     0      0
 Weight       global          1        3     0      0
 Finish       global          3       19     0      0
 Occasion     global          2       10     0      0
+
+Attributes with the most findings:
+attribute findings errors warnings
+Color            6      5        1
+Pattern          4      3        1
+Finish           3      2        1
 ```
 
 The sample has 38 rows; the malformed row 35 and the

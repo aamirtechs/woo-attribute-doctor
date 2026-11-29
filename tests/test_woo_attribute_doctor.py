@@ -740,6 +740,34 @@ class TestCli(unittest.TestCase):
             os.unlink(path)
         self.assertEqual(code, 0)
 
+    def test_top_attributes_rank_the_sample_findings(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        sample = os.path.join(base, "examples", "sample.csv")
+        code, out, err = run_cli(sample, "--as-of", "2026-11-29")
+        self.assertEqual((code, err), (0, ""))
+        title = "Attributes with the most findings:"
+        self.assertLess(out.index("Per-attribute term table:"), out.index(title))
+        rows = out.split(title, 1)[1].strip().splitlines()[1:]
+        self.assertEqual([line.split()[:2] for line in rows],
+                         [["Color", "6"], ["Pattern", "4"], ["Finish", "3"]])
+        self.assertEqual(rows[0].split(), ["Color", "6", "5", "1"])
+
+    def test_top_attributes_use_one_name_and_skip_row_errors(self):
+        path = write_csv(HEADER + row(attribute="Color", count="0")
+                         + row(attribute="COLORS", term="Blue", slug="blue",
+                               count="1")
+                         + row(attribute="row 5", term="White", slug="white")
+                         + "broken\n")
+        try:
+            code, out, err = run_cli(path, "--as-of", "2026-11-29")
+        finally:
+            os.unlink(path)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("malformed-row", out)
+        rows = out.split("Attributes with the most findings:", 1)[1]
+        self.assertEqual([line.split() for line in rows.strip().splitlines()[1:]],
+                         [["Color", "2", "1", "1"]])
+
     def test_out_writes_file(self):
         source = write_csv(HEADER + row())
         target = tempfile.NamedTemporaryFile(
