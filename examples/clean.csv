@@ -1,0 +1,7 @@
+attribute_name,term,slug,product_count,visible,variation,scope,last_modified
+Color,Red,red,12,yes,no,global,2026-11-10
+Color,Blue,blue,8,yes,no,global,2026-11-12
+Size,Small,small,15,yes,yes,global,2026-11-10
+Size,Medium,medium,20,yes,yes,global,2026-11-12
+Material,Cotton,cotton,6,yes,no,global,2026-11-14
+Style,Vintage,vintage,9,yes,no,global,2026-11-16

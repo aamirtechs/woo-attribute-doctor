@@ -1,0 +1,4 @@
+attribute_name,term,slug,product_count,visible,variation,scope,last_modified
+Color,Yellow,yellow,1,yes,no,global,2026-11-10
+Size,Small,small,15,yes,yes,per-product,2026-11-12
+Material,Silk,silk,2,yes,no,global,2025-06-01

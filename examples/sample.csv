@@ -1,0 +1,39 @@
+attribute_name,term,slug,product_count,visible,variation,scope,last_modified
+Color,Red,red,12,yes,no,global,2026-11-10
+Color,Blue,blue,8,yes,no,global,2026-11-12
+Color,red,RED,5,yes,no,global,2026-11-14
+Color,Green,green,0,yes,no,global,2026-11-11
+Color,Yellow,yellow,1,yes,no,global,2026-11-13
+Color,Purple,purple,3,yes,no,global,2026-11-15
+Color,Orange,orange,2,yes,no,global,2026-11-16
+Color,Crimson,red,2,yes,no,global,2026-11-17
+Size,Small,small,15,yes,yes,global,2026-11-10
+Size,Medium,medium,20,yes,yes,global,2026-11-12
+Size,Large,large,18,yes,yes,global,2026-11-14
+Size,X-Large,x-large,4,yes,yes,global,2026-11-15
+Size,X Large,x_large,2,yes,yes,global,2026-11-16
+Material,Cotton,cotton,6,yes,no,per-product,2026-11-10
+Material,Polyester,polyester,0,yes,no,per-product,2026-11-11
+Material,Silk,silk,1,yes,no,per-product,2026-11-13
+Style,Vintage,vintage,9,yes,no,global,2026-11-10
+Style,Modern,modern,7,yes,no,global,2026-11-12
+Style,Retro,retro,,yes,no,global,2026-11-14
+Brand,Nike,nike,25,yes,no,global,2026-11-10
+Brand,Adidas,adidas,abc,yes,no,global,2026-11-12
+Brand,Puma,,11,yes,no,global,2026-11-14
+Fit,Slim,slim,5,yes,yes,global,2026-11-10
+Fit,Regular,regular,3,yes,yes,global,2026-11-12
+Fit,Loose,loose,-2,yes,yes,global,2026-11-14
+Pattern,Striped,striped,2,yes,no,global,2026-11-10
+Pattern,Polka Dot,polka-dot,1,yes,no,global,2026-11-12
+Pattern,Floral,floral,4,maybe,no,global,2026-11-14
+Season,,,5,yes,no,global,2026-11-10
+Weight,Heavy,heavy,3,yes,no,bogus,2026-11-10
+Finish,Matte,matte,8,yes,no,global,2024-03-15
+Finish,Glossy,glossy,6,yes,no,global,not-a-date
+Finish,Satin,satin,5,yes,no,global,2027-01-15
+Bad Row,111111,2026-11-01,2026-11-02,100.00
+,Orphan,orphan,2,yes,no,global,2026-11-10
+Pattern,Polka Dots,polka-dots,2,yes,no,global,2026-11-16
+Occasion,Dress,dress,7,yes,no,global,2026-11-10
+Occasion,Dresses,dresses,3,yes,no,global,2026-11-12
