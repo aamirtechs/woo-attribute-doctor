@@ -205,6 +205,7 @@ ERROR [inconsistent-slug] Occasion: term 'Dresses' uses slug 'dresses' but the s
 
 Attributes: 11, terms: 35, findings: 30, errors: 23, warnings: 7
 Total products: 200
+Most empty terms: Color (1 empty term)
 Duplicate terms: 4, empty terms: 2, inconsistent slugs: 4, per-product attributes: 1, single-product terms: 3, attributes with no terms: 1
 
 Per-attribute term table:
