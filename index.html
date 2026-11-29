@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woo Attribute Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Woo Attribute Doctor</h1><p>Audit a WooCommerce product attributes CSV export for duplicate terms, inconsistent slugs, empty terms, attributes defined per product instead of globally, and stale terms.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste the CSV</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a WooCommerce attributes CSV export here, or load the sample."></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-min">Min products <span class="hint">(--min-products)</span></label><input type="number" id="opt-min" step="1" value="0"></div>
+<div><label for="opt-asof">As of date <span class="hint">(--as-of)</span></label><input type="text" id="opt-asof" value="2026-11-29"></div>
+</div>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="sample-clean" type="button">Load clean sample</button><button class="alt" id="sample-warnings" type="button">Load warnings-only sample</button><button class="alt" id="download" type="button">Download report</button></div>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/woo-attribute-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Pure logic port of woo_attribute_doctor.py. No DOM access in this block.
+function pyRepr(v) {
+  if (v === null || v === undefined) return "None";
+  if (typeof v === "string") {
+    var hasSingle = v.indexOf("'") >= 0, hasDouble = v.indexOf('"') >= 0;
+    var quote = (hasSingle && !hasDouble) ? '"' : "'";
+    var out = "";
+    for (var i = 0; i < v.length; i++) {
+      var ch = v[i], code = v.charCodeAt(i);
+      if (ch === "\\") out += "\\\\";
+      else if (ch === quote) out += "\\" + quote;
+      else if (ch === "\n") out += "\\n";
+      else if (ch === "\r") out += "\\r";
+      else if (ch === "\t") out += "\\t";
+      else if (code < 32 || code === 127) out += "\\x" + ("0" + code.toString(16)).slice(-2);
+      else out += ch;
+    }
+    return quote + out + quote;
+  }
+  return String(v);
+}
+function parseCsvRows(text) {
+  text = String(text == null ? "" : text).replace(/^\uFEFF/, "");
+  var rows = [], row = [], field = "", inQuotes = false, atFieldStart = true, i, ch;
+  for (i = 0; i < text.length; i++) {
+    ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"' && atFieldStart) { inQuotes = true; atFieldStart = false; }
+    else if (ch === ",") { row.push(field); field = ""; atFieldStart = true; }
+    else if (ch === "\r") { if (text[i + 1] !== "\n") { row.push(field); field = ""; rows.push(row); row = []; atFieldStart = true; } }
+    else if (ch === "\n") { row.push(field); field = ""; rows.push(row); row = []; atFieldStart = true; }
+    else { field += ch; atFieldStart = false; }
+  }
+  if (field !== "" || row.length || inQuotes) { row.push(field); rows.push(row); }
+  return rows;
+}
+function daysInMonth(y, mo) {
+  return [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+}
+function daysFromCivil(y, m, d) {
+  var yy = y - (m <= 2 ? 1 : 0);
+  var era = Math.floor(yy / 400);
+  var yoe = yy - era * 400;
+  var mp = m > 2 ? m - 3 : m + 9;
+  var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  var doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function makeTs(y, mo, d, hh, mi, ss, micro, offsetMicro) {
+  if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
+  if (hh > 23 || mi > 59 || ss > 59) return null;
+  if (offsetMicro === null || offsetMicro === undefined) offsetMicro = 0;
+  if (offsetMicro <= -86400000000 || offsetMicro >= 86400000000) return null;
+  var wallUs = ((daysFromCivil(y, mo, d) * 86400 + hh * 3600 + mi * 60 + ss) * 1000000) + micro;
+  return { us: wallUs - offsetMicro, y: y, mo: mo, d: d };
+}
+function parseIso(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](.+))?$/.exec(s) || /^(\d{4})(\d{2})(\d{2})(?:[T ](.+))?$/.exec(s);
+  if (!m) return null;
+  var y = +m[1], mo = +m[2], d = +m[3];
+  if (m[4] === undefined) return makeTs(y, mo, d, 0, 0, 0, 0, 0);
+  var tm = /^(\d{2})(?::(\d{2})(?::(\d{2})(?:[.,](\d+))?)?)?([+-].+)?$/.exec(m[4]);
+  if (!tm) return null;
+  var hh = +tm[1], mi = tm[2] ? +tm[2] : 0, ss = tm[3] ? +tm[3] : 0;
+  var micro = tm[4] ? parseInt((tm[4] + "000000").slice(0, 6), 10) : 0;
+  var offsetMicro = 0;
+  if (tm[5]) {
+    var om = /^([+-])(\d{2})(?::?(\d{2})(?::?(\d{2})(?:[.,](\d+))?)?)?$/.exec(tm[5]);
+    if (!om) return null;
+    var sign = om[1] === "-" ? -1 : 1;
+    offsetMicro = sign * (((+om[2]) * 3600 + (om[3] ? +om[3] : 0) * 60 + (om[4] ? +om[4] : 0)) * 1000000 + (om[5] ? parseInt((om[5] + "000000").slice(0, 6), 10) : 0));
+  }
+  return makeTs(y, mo, d, hh, mi, ss, micro, offsetMicro);
+}
+function parseTimestamp(text) {
+  if (text === null || text === undefined) return null;
+  text = String(text).trim();
+  if (!text) return null;
+  var candidate = text;
+  var isoText = candidate;
+  if (/[Zz]$/.test(isoText)) isoText = isoText.slice(0, -1) + "+00:00";
+  var iso = parseIso(isoText);
+  if (iso) return iso;
+  var fmts = [
+    [/^(\d{4})-(\d{1,2})-(\d{1,2})T(\d{1,2}):(\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2})$/, "ymd"],
+    [/^(\d{4})-(\d{1,2})-(\d{1,2})$/, "ymd"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{1,2})$/, "dmy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{1,2})$/, "mdy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, "dmy"],
+    [/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, "mdy"]
+  ];
+  for (var i = 0; i < fmts.length; i++) {
+    var m = fmts[i][0].exec(candidate);
+    if (!m) continue;
+    var y, mo, d;
+    if (fmts[i][1] === "ymd") { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if (fmts[i][1] === "dmy") { d = +m[1]; mo = +m[2]; y = +m[3]; }
+    else { mo = +m[1]; d = +m[2]; y = +m[3]; }
+    var hh = m[4] !== undefined ? +m[4] : 0;
+    var mi = m[5] !== undefined ? +m[5] : 0;
+    var ss = m[6] !== undefined ? +m[6] : 0;
+    var t2 = makeTs(y, mo, d, hh, mi, ss, 0, 0);
+    if (t2) return t2;
+  }
+  return null;
+}
+function fmtDate(ts) {
+  function p(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s; }
+  return p(ts.y, 4) + "-" + p(ts.mo, 2) + "-" + p(ts.d, 2);
+}
+function parsePyInt(text) {
+  var t = String(text).trim();
+  var m = /^([+-]?)([0-9](?:_?[0-9])*)$/.exec(t);
+  if (!m) return null;
+  var v = BigInt(m[2].replace(/_/g, ""));
+  return m[1] === "-" ? -v : v;
+}
+function parseCount(text) {
+  if (text === null || text === undefined) return [null, true];
+  var t = String(text).trim().split(",").join("");
+  if (!t) return [null, true];
+  var v = parsePyInt(t);
+  if (v === null) return [null, false];
+  if (v < 0n) return [null, false];
+  return [v, true];
+}
+var TRUE_VALUES = ["yes", "y", "true", "1"];
+var FALSE_VALUES = ["no", "n", "false", "0"];
+var GLOBAL_SCOPES = ["global", "shared", "taxonomy", "site-wide"];
+var PER_PRODUCT_SCOPES = ["per-product", "per_product", "per product", "product", "local"];
+function parseFlag(text) {
+  if (text === null || text === undefined) return [null, true];
+  var t = String(text).trim().toLowerCase();
+  if (!t) return [null, true];
+  if (TRUE_VALUES.indexOf(t) >= 0) return [true, true];
+  if (FALSE_VALUES.indexOf(t) >= 0) return [false, true];
+  return [null, false];
+}
+function parseScope(text) {
+  if (text === null || text === undefined) return [null, true];
+  var t = String(text).trim().toLowerCase();
+  if (!t) return [null, true];
+  if (GLOBAL_SCOPES.indexOf(t) >= 0) return ["global", true];
+  if (PER_PRODUCT_SCOPES.indexOf(t) >= 0) return ["per-product", true];
+  return [null, false];
+}
+var SEPARATOR_RE = /[\s_\-]+/g;
+function normalizeName(text) {
+  var collapsed = String(text).trim().toLowerCase().replace(SEPARATOR_RE, "");
+  if (collapsed.length > 3 && collapsed.slice(-3) === "ies") return collapsed.slice(0, -3) + "y";
+  var esSuffixes = ["ses", "xes", "zes", "ches", "shes"];
+  var hasEs = esSuffixes.some(function (s) { return collapsed.slice(-s.length) === s; });
+  if (collapsed.length > 4 && hasEs) return collapsed.slice(0, -2);
+  if (collapsed.length > 2 && collapsed.slice(-1) === "s" && collapsed.slice(-2) !== "ss") return collapsed.slice(0, -1);
+  return collapsed;
+}
+var SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function F(attribute, rule, severity, message) { return { attribute: attribute, rule: rule, severity: severity, message: message }; }
+function findingStr(f) { return f.severity.toUpperCase() + " [" + f.rule + "] " + f.attribute + ": " + f.message; }
+function padRight(s, w) { s = String(s); while (s.length < w) s += " "; return s; }
+function padLeft(s, w) { s = String(s); while (s.length < w) s = " " + s; return s; }
+var STALE_DAYS = 365;
+window.runTool = function (inputText, options) {
+  options = options || {};
+  var minText = options.minProducts === undefined || options.minProducts === "" ? "0" : String(options.minProducts);
+  var minProducts = parsePyInt(minText);
+  if (minProducts === null) return "ERROR: argument --min-products: " + pyRepr(minText) + " is not a valid whole number\n";
+  if (minProducts < 0n) return "ERROR: argument --min-products: value must be at least 0\n";
+  var asOfText = options.asOf === undefined || options.asOf === "" ? "2026-11-29" : String(options.asOf);
+  var asOf = parseTimestamp(asOfText);
+  if (asOf === null) return "ERROR: --as-of " + pyRepr(asOfText) + " is not a readable date\n";
+  var rows = parseCsvRows(inputText || "");
+  if (!rows.length) return "ERROR: input is empty, no header row found\n";
+  var header = rows[0].map(function (n) { return String(n).trim(); });
+  var headerSet = {};
+  header.forEach(function (n) { headerSet[n] = true; });
+  function findColumn(names) {
+    for (var i = 0; i < names.length; i++) if (headerSet[names[i]]) return names[i];
+    return null;
+  }
+  var attributeColumn = findColumn(["attribute_name", "attribute", "name"]);
+  if (attributeColumn === null) return "ERROR: input has no attribute_name column (header is: " + header.join(", ") + ")\n";
+  var termColumn = findColumn(["term", "term_name"]);
+  if (termColumn === null) return "ERROR: input has no term column (header is: " + header.join(", ") + ")\n";
+  var slugColumn = findColumn(["slug"]);
+  var countColumn = findColumn(["product_count", "products", "count"]);
+  var visibleColumn = findColumn(["visible", "is_visible"]);
+  var variationColumn = findColumn(["variation", "is_variation", "used_for_variations"]);
+  var scopeColumn = findColumn(["scope", "is_global", "scope_type"]);
+  var modifiedColumn = findColumn(["last_modified", "modified", "updated", "last_updated"]);
+  var findings = [], terms = [];
+  var attributes = new Map();
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    var lineNumber = r + 1;
+    if (!row.length || row.every(function (c) { return !String(c).trim(); })) continue;
+    if (row.length !== header.length) {
+      findings.push(F("row " + lineNumber, "malformed-row", "error",
+        "row has " + row.length + " fields but the header has " + header.length + ", so the row was skipped"));
+      continue;
+    }
+    var cells = {};
+    header.forEach(function (n, i) { cells[n] = String(row[i]).trim(); });
+    var attributeName = cells[attributeColumn];
+    if (!attributeName) {
+      findings.push(F("row " + lineNumber, "missing-attribute", "error",
+        "attribute_name is empty, so the row cannot be assigned to an attribute and was skipped"));
+      continue;
+    }
+    var attributeKey = normalizeName(attributeName);
+    var attribute = attributes.get(attributeKey);
+    if (!attribute) {
+      attribute = { name: attributeName, terms: [], hasTerms: false };
+      attributes.set(attributeKey, attribute);
+    }
+    var termName = cells[termColumn];
+    if (!termName) {
+      findings.push(F(attributeName, "empty-term-name", "error",
+        "the row has an attribute but no term, so it defines no term"));
+      continue;
+    }
+    attribute.hasTerms = true;
+    var term = {
+      attribute: attributeName, attributeKey: attributeKey,
+      term: termName, termKey: normalizeName(termName),
+      slug: slugColumn !== null ? cells[slugColumn] : "",
+      productCount: null, visible: null, variation: null,
+      scope: null, lastModified: null, line: lineNumber
+    };
+    if (countColumn !== null) {
+      var rawCount = cells[countColumn];
+      var pc = parseCount(rawCount);
+      if (!pc[1]) {
+        findings.push(F(attributeName, "invalid-product-count", "error",
+          "product_count " + pyRepr(rawCount) + " for term " + pyRepr(termName) + " is not a valid non-negative whole number, so the term was left out of the product totals"));
+      } else if (pc[0] === null) {
+        findings.push(F(attributeName, "missing-product-count", "warning",
+          "product_count is empty for term " + pyRepr(termName) + ", so the term was left out of the product totals"));
+      } else term.productCount = pc[0];
+    }
+    if (visibleColumn !== null) {
+      var vf = parseFlag(cells[visibleColumn]);
+      if (!vf[1]) {
+        findings.push(F(attributeName, "invalid-flag", "error",
+          "visible " + pyRepr(cells[visibleColumn]) + " for term " + pyRepr(termName) + " is not a yes or no value"));
+      } else term.visible = vf[0];
+    }
+    if (variationColumn !== null) {
+      var xf = parseFlag(cells[variationColumn]);
+      if (!xf[1]) {
+        findings.push(F(attributeName, "invalid-flag", "error",
+          "variation " + pyRepr(cells[variationColumn]) + " for term " + pyRepr(termName) + " is not a yes or no value"));
+      } else term.variation = xf[0];
+    }
+    if (scopeColumn !== null) {
+      var sc = parseScope(cells[scopeColumn]);
+      if (!sc[1]) {
+        findings.push(F(attributeName, "invalid-scope", "error",
+          "scope " + pyRepr(cells[scopeColumn]) + " for term " + pyRepr(termName) + " is not global or per-product"));
+      } else if (sc[0] === null) {
+        findings.push(F(attributeName, "missing-scope", "warning",
+          "scope is empty for term " + pyRepr(termName) + ", so the term was treated as global"));
+      } else term.scope = sc[0];
+    }
+    if (slugColumn !== null) {
+      if (!term.slug) {
+        findings.push(F(attributeName, "missing-slug", "warning",
+          "slug is empty for term " + pyRepr(termName) + ", so the term has no URL slug"));
+      } else if (!SLUG_RE.test(term.slug)) {
+        findings.push(F(attributeName, "invalid-slug", "error",
+          "slug " + pyRepr(term.slug) + " for term " + pyRepr(termName) + " is not a lowercase hyphenated slug"));
+      }
+    }
+    if (modifiedColumn !== null) {
+      var rawMod = cells[modifiedColumn];
+      if (rawMod) {
+        var parsed = parseTimestamp(rawMod);
+        if (parsed === null) {
+          findings.push(F(attributeName, "invalid-date", "error",
+            "last_modified " + pyRepr(rawMod) + " for term " + pyRepr(termName) + " is not a readable date"));
+        } else term.lastModified = parsed;
+      }
+    }
+    attribute.terms.push(term);
+    terms.push(term);
+  }
+  attributes.forEach(function (attribute) {
+    if (!attribute.hasTerms) {
+      findings.push(F(attribute.name, "attribute-no-terms", "error",
+        "attribute has no terms at all, so it adds nothing to the catalog and should be removed"));
+    }
+    if (attribute.terms.some(function (t) { return t.scope === "per-product"; })) {
+      findings.push(F(attribute.name, "per-product-attribute", "warning",
+        "attribute is defined per product instead of shared globally, so the same terms are recreated on every product"));
+    }
+  });
+  var seenNames = new Map(), seenSlugs = new Map();
+  terms.forEach(function (term) {
+    var attributeName = term.attribute;
+    var nameKey = term.attributeKey + "\u0000" + term.termKey;
+    if (seenNames.has(nameKey)) {
+      var first = seenNames.get(nameKey);
+      findings.push(F(attributeName, "duplicate-term", "error",
+        "term " + pyRepr(term.term) + " duplicates term " + pyRepr(first.term) + " (same name ignoring case, separators, and plurals), so customers see the same choice twice"));
+      if (term.slug && first.slug && term.slug !== first.slug) {
+        findings.push(F(attributeName, "inconsistent-slug", "error",
+          "term " + pyRepr(term.term) + " uses slug " + pyRepr(term.slug) + " but the same term already uses slug " + pyRepr(first.slug) + ", so the two spellings point at different URLs"));
+      }
+    } else seenNames.set(nameKey, term);
+    if (term.slug) {
+      var slugKey = term.attributeKey + "\u0000" + term.slug;
+      if (seenSlugs.has(slugKey)) {
+        var firstSlug = seenSlugs.get(slugKey);
+        if (firstSlug.termKey !== term.termKey) {
+          findings.push(F(attributeName, "duplicate-slug", "error",
+            "slug " + pyRepr(term.slug) + " is already used by term " + pyRepr(firstSlug.term) + ", so two different terms share one URL slug"));
+        }
+      } else seenSlugs.set(slugKey, term);
+    }
+    var count = term.productCount;
+    if (count !== null) {
+      if (count === 0n) {
+        findings.push(F(attributeName, "empty-term", "error",
+          "term " + pyRepr(term.term) + " is used on no products, so it is dead weight in the catalog"));
+      } else if (count === 1n) {
+        findings.push(F(attributeName, "single-product-term", "warning",
+          "term " + pyRepr(term.term) + " is used on exactly one product, so it may not be worth a shared term"));
+      } else if (minProducts > 1n && count < minProducts) {
+        findings.push(F(attributeName, "below-min-products", "warning",
+          "term " + pyRepr(term.term) + " is used on " + count.toString() + " products, below the minimum of " + minProducts.toString()));
+      }
+    }
+    var modified = term.lastModified;
+    if (modified !== null) {
+      if (modified.us > asOf.us) {
+        findings.push(F(attributeName, "future-date", "error",
+          "last_modified " + fmtDate(modified) + " for term " + pyRepr(term.term) + " is after the as-of date " + fmtDate(asOf) + ", so the date cannot be right"));
+      } else if (Math.floor((asOf.us - modified.us) / 86400000000) > STALE_DAYS) {
+        findings.push(F(attributeName, "stale-term", "warning",
+          "term " + pyRepr(term.term) + " was last modified " + fmtDate(modified) + ", over a year before the as-of date " + fmtDate(asOf) + ", so it may be abandoned"));
+      }
+    }
+  });
+  var errors = findings.filter(function (f) { return f.severity === "error"; }).length;
+  var warnings = findings.length - errors;
+  var totalProducts = 0n;
+  terms.forEach(function (t) { if (t.productCount !== null) totalProducts += t.productCount; });
+  function countRule(rule) { return findings.filter(function (f) { return f.rule === rule; }).length; }
+  var perAttribute = [];
+  attributes.forEach(function (attribute) {
+    var total = 0n, empty = 0, single = 0, perProduct = false;
+    attribute.terms.forEach(function (t) {
+      if (t.productCount !== null) total += t.productCount;
+      if (t.productCount === 0n) empty++;
+      if (t.productCount === 1n) single++;
+      if (t.scope === "per-product") perProduct = true;
+    });
+    perAttribute.push({
+      attribute: attribute.name, scope: perProduct ? "per-product" : "global",
+      terms: attribute.terms.length, products: total,
+      emptyTerms: empty, singleProductTerms: single
+    });
+  });
+  var lines = findings.map(findingStr);
+  lines.push("");
+  lines.push("Attributes: " + attributes.size + ", terms: " + terms.length + ", findings: " + findings.length + ", errors: " + errors + ", warnings: " + warnings);
+  lines.push("Total products: " + totalProducts.toString());
+  lines.push("Duplicate terms: " + countRule("duplicate-term") + ", empty terms: " + countRule("empty-term") + ", inconsistent slugs: " + countRule("inconsistent-slug") + ", per-product attributes: " + countRule("per-product-attribute") + ", single-product terms: " + countRule("single-product-term") + ", attributes with no terms: " + countRule("attribute-no-terms"));
+  lines.push("");
+  lines.push("Per-attribute term table:");
+  lines.push(padRight("attribute", 12) + " " + padRight("scope", 11) + " " + padLeft("terms", 5) + " " + padLeft("products", 8) + " " + padLeft("empty", 5) + " " + padLeft("single", 6));
+  perAttribute.forEach(function (row) {
+    lines.push(padRight(row.attribute.slice(0, 12), 12) + " " + padRight(row.scope, 11) + " " + padLeft(row.terms, 5) + " " + padLeft(row.products.toString(), 8) + " " + padLeft(row.emptyTerms, 5) + " " + padLeft(row.singleProductTerms, 6));
+  });
+  if (findings.length === 0) { lines.push(""); lines.push("All attributes clean."); }
+  return lines.join("\n") + "\n";
+};
+</script>
+<script>
+var SAMPLE = "attribute_name,term,slug,product_count,visible,variation,scope,last_modified\nColor,Red,red,12,yes,no,global,2026-11-10\nColor,Blue,blue,8,yes,no,global,2026-11-12\nColor,red,RED,5,yes,no,global,2026-11-14\nColor,Green,green,0,yes,no,global,2026-11-11\nColor,Yellow,yellow,1,yes,no,global,2026-11-13\nColor,Purple,purple,3,yes,no,global,2026-11-15\nColor,Orange,orange,2,yes,no,global,2026-11-16\nColor,Crimson,red,2,yes,no,global,2026-11-17\nSize,Small,small,15,yes,yes,global,2026-11-10\nSize,Medium,medium,20,yes,yes,global,2026-11-12\nSize,Large,large,18,yes,yes,global,2026-11-14\nSize,X-Large,x-large,4,yes,yes,global,2026-11-15\nSize,X Large,x_large,2,yes,yes,global,2026-11-16\nMaterial,Cotton,cotton,6,yes,no,per-product,2026-11-10\nMaterial,Polyester,polyester,0,yes,no,per-product,2026-11-11\nMaterial,Silk,silk,1,yes,no,per-product,2026-11-13\nStyle,Vintage,vintage,9,yes,no,global,2026-11-10\nStyle,Modern,modern,7,yes,no,global,2026-11-12\nStyle,Retro,retro,,yes,no,global,2026-11-14\nBrand,Nike,nike,25,yes,no,global,2026-11-10\nBrand,Adidas,adidas,abc,yes,no,global,2026-11-12\nBrand,Puma,,11,yes,no,global,2026-11-14\nFit,Slim,slim,5,yes,yes,global,2026-11-10\nFit,Regular,regular,3,yes,yes,global,2026-11-12\nFit,Loose,loose,-2,yes,yes,global,2026-11-14\nPattern,Striped,striped,2,yes,no,global,2026-11-10\nPattern,Polka Dot,polka-dot,1,yes,no,global,2026-11-12\nPattern,Floral,floral,4,maybe,no,global,2026-11-14\nSeason,,,5,yes,no,global,2026-11-10\nWeight,Heavy,heavy,3,yes,no,bogus,2026-11-10\nFinish,Matte,matte,8,yes,no,global,2024-03-15\nFinish,Glossy,glossy,6,yes,no,global,not-a-date\nFinish,Satin,satin,5,yes,no,global,2027-01-15\nBad Row,111111,2026-11-01,2026-11-02,100.00\n,Orphan,orphan,2,yes,no,global,2026-11-10\nPattern,Polka Dots,polka-dots,2,yes,no,global,2026-11-16\nOccasion,Dress,dress,7,yes,no,global,2026-11-10\nOccasion,Dresses,dresses,3,yes,no,global,2026-11-12\n";
+var SAMPLE_CLEAN = "attribute_name,term,slug,product_count,visible,variation,scope,last_modified\nColor,Red,red,12,yes,no,global,2026-11-10\nColor,Blue,blue,8,yes,no,global,2026-11-12\nSize,Small,small,15,yes,yes,global,2026-11-10\nSize,Medium,medium,20,yes,yes,global,2026-11-12\nMaterial,Cotton,cotton,6,yes,no,global,2026-11-14\nStyle,Vintage,vintage,9,yes,no,global,2026-11-16\n";
+var SAMPLE_WARNINGS = "attribute_name,term,slug,product_count,visible,variation,scope,last_modified\nColor,Yellow,yellow,1,yes,no,global,2026-11-10\nSize,Small,small,15,yes,yes,per-product,2026-11-12\nMaterial,Silk,silk,2,yes,no,global,2025-06-01\n";
+var inputEl = document.getElementById("input");
+var outEl = document.getElementById("out");
+var lastReport = "";
+document.getElementById("file").addEventListener("change", function (ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () { inputEl.value = String(reader.result || ""); };
+  reader.readAsText(f);
+});
+document.getElementById("sample").addEventListener("click", function () { inputEl.value = SAMPLE; });
+document.getElementById("sample-clean").addEventListener("click", function () { inputEl.value = SAMPLE_CLEAN; });
+document.getElementById("sample-warnings").addEventListener("click", function () { inputEl.value = SAMPLE_WARNINGS; });
+document.getElementById("run").addEventListener("click", function () {
+  var options = { minProducts: document.getElementById("opt-min").value, asOf: document.getElementById("opt-asof").value };
+  try {
+    lastReport = window.runTool(inputEl.value, options);
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+});
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "woo-attribute-report.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
