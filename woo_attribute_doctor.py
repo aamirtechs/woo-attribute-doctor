@@ -566,6 +566,34 @@ def summarize(terms, attributes, findings):
             "per_attribute": rows}
 
 
+def render_top_attributes(attributes, findings):
+    """Render the three attributes with the most findings."""
+    counts = {}
+    for finding in findings:
+        if finding.rule in ("malformed-row", "missing-attribute"):
+            continue
+        key = normalize_name(finding.attribute)
+        if key not in attributes:
+            continue
+        row = counts.setdefault(key, {"errors": 0, "warnings": 0})
+        if finding.severity == "error":
+            row["errors"] += 1
+        elif finding.severity == "warning":
+            row["warnings"] += 1
+    rows = [(attributes[key]["name"], row["errors"] + row["warnings"],
+             row["errors"], row["warnings"])
+            for key, row in counts.items()]
+    rows.sort(key=lambda row: (-row[1], row[0].casefold(), row[0]))
+    if not rows:
+        return []
+    width = max([len("attribute")] + [len(row[0]) for row in rows[:3]])
+    lines = ["", "Attributes with the most findings:",
+             "%-*s %8s %6s %8s"
+             % (width, "attribute", "findings", "errors", "warnings")]
+    lines.extend("%-*s %8d %6d %8d" % (width, *row) for row in rows[:3])
+    return lines
+
+
 def render_text(terms, attributes, findings, summary):
     """Render the text report."""
     lines = [str(item) for item in findings]
@@ -593,6 +621,7 @@ def render_text(terms, attributes, findings, summary):
                         row["terms"], row["products"],
                         row["empty_terms"],
                         row["single_product_terms"]))
+    lines.extend(render_top_attributes(attributes, findings))
     if summary["findings"] == 0:
         lines.append("")
         lines.append("All attributes clean.")
