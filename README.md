@@ -66,8 +66,9 @@ and digits joined by single hyphens (`red`, `x-large`,
 `polka-dot`). Dates accept ISO 8601 with or without a
 timezone (`2026-11-10`, `2026-11-10 08:00`,
 `2026-11-10T08:00:00Z`), plus day/month/year and
-month/day/year forms. A date with no timezone is read as
-UTC.
+month/day/year forms. Ambiguous dates use day/month/year: `10/11/2026`
+means 10 November 2026. Use `YYYY-MM-DD` to avoid ambiguity.
+A date with no timezone is read as UTC.
 
 ```csv
 attribute_name,term,slug,product_count,visible,variation,scope,last_modified
