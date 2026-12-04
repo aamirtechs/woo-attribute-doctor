@@ -603,6 +603,15 @@ def render_text(terms, attributes, findings, summary):
                  "warnings: %(warnings)d" % summary)
     lines.append("Total products: %(total_products)d"
                  % summary)
+    most_empty = min(summary["per_attribute"],
+                     key=lambda row: (-row["empty_terms"],
+                                      row["attribute"]),
+                     default=None)
+    if most_empty is not None and most_empty["empty_terms"]:
+        count = most_empty["empty_terms"]
+        lines.append("Most empty terms: %s (%d empty %s)"
+                     % (most_empty["attribute"], count,
+                        "term" if count == 1 else "terms"))
     lines.append("Duplicate terms: %(duplicate_terms)d, empty "
                  "terms: %(empty_terms)d, inconsistent slugs: "
                  "%(inconsistent_slugs)d, per-product attributes: "

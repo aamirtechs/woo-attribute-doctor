@@ -744,6 +744,28 @@ class TestCli(unittest.TestCase):
             os.unlink(path)
         self.assertEqual(code, 1)
 
+    def test_most_empty_terms_line_for_sample_and_clean_exports(self):
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for name in ("sample.csv", "clean.csv"):
+            with self.subTest(name=name):
+                path = os.path.join(base, "examples", name)
+                code, out, err = run_cli(path, "--as-of", "2026-11-29")
+                self.assertEqual((code, err), (0, ""))
+                if name == "sample.csv":
+                    self.assertIn("Most empty terms: Color (1 empty term)", out)
+                else:
+                    self.assertNotIn("Most empty terms:", out)
+
+    def test_most_empty_terms_breaks_ties_by_attribute_name(self):
+        path = write_csv(HEADER + row(attribute="Material", count="0")
+                         + row(attribute="Color", count="0"))
+        try:
+            code, out, err = run_cli(path, "--as-of", "2026-11-29")
+        finally:
+            os.unlink(path)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Most empty terms: Color (1 empty term)", out)
+
     def test_check_passes_on_clean(self):
         path = write_csv(HEADER + row())
         try:
