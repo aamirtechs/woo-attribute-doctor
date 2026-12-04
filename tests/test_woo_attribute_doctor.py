@@ -1,5 +1,6 @@
 """Tests for woo_attribute_doctor."""
 
+import csv
 import io
 import json
 import os
@@ -704,6 +705,18 @@ class TestRender(unittest.TestCase):
 class TestCli(unittest.TestCase):
     """Exit codes, --out, and argument errors behave."""
 
+    def test_suggest_merges_rejects_input_as_output(self):
+        original = HEADER + row()
+        path = write_csv(original)
+        try:
+            code, _, err = run_cli(path, "--suggest-merges", path)
+            self.assertEqual(code, 2)
+            self.assertIn("separate output file", err)
+            with open(path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), original)
+        finally:
+            os.unlink(path)
+
     def test_check_fails_on_errors(self):
         path = write_csv(HEADER + row(count="0"))
         try:
@@ -804,6 +817,23 @@ class TestExampleFiles(unittest.TestCase):
         base = os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))
         return os.path.join(base, "examples", name)
+
+    def test_suggest_merges_exports_sample_groups(self):
+        sample = self.examples("sample.csv")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "merges.csv")
+            baseline = run_cli(sample, "--json", "--as-of", "2026-11-29")
+            actual = run_cli(sample, "--json", "--as-of", "2026-11-29",
+                             "--suggest-merges", path)
+            self.assertEqual(actual, baseline)
+            with open(path, encoding="utf-8", newline="") as handle:
+                self.assertEqual(list(csv.reader(handle)), [
+                    ["attribute", "canonical_term", "duplicate_terms", "slugs_to_merge"],
+                    ["Color", "Red", "red", "RED"],
+                    ["Size", "X-Large", "X Large", "x_large"],
+                    ["Pattern", "Polka Dot", "Polka Dots", "polka-dots"],
+                    ["Occasion", "Dress", "Dresses", "dresses"],
+                ])
 
     def test_sample_counts(self):
         code, out, err = run_cli(self.examples("sample.csv"),

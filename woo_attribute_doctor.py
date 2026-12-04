@@ -51,6 +51,7 @@ Usage:
 import argparse
 import csv
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -605,6 +606,34 @@ def render_json(terms, attributes, findings, summary):
     return json.dumps(report, indent=2) + "\n"
 
 
+def write_merge_suggestions(path, terms):
+    """Write one row per duplicate group, keeping its first spelling."""
+    groups = {}
+    for term in terms:
+        key = (term["attribute_key"], term["term_key"])
+        groups.setdefault(key, []).append(term)
+
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["attribute", "canonical_term", "duplicate_terms", "slugs_to_merge"])
+        for group in groups.values():
+            if len(group) < 2:
+                continue
+            first = group[0]
+            duplicates = group[1:]
+            names = dict.fromkeys(term["term"] for term in duplicates)
+            slugs = dict.fromkeys(term["slug"] for term in duplicates
+                                  if term["slug"] and term["slug"] != first["slug"])
+            writer.writerow([first["attribute"], first["term"],
+                             "; ".join(names), "; ".join(slugs)])
+
+
+def same_file(left, right):
+    if os.path.realpath(left) == os.path.realpath(right):
+        return True
+    return os.path.exists(left) and os.path.exists(right) and os.path.samefile(left, right)
+
+
 def parse_min_products(text):
     """Parse a --min-products argument, or raise a usage error."""
     try:
@@ -646,6 +675,8 @@ def build_parser():
                         help="exit 1 if any error is found")
     parser.add_argument("--strict", action="store_true",
                         help="with --check, also exit 1 on warnings")
+    parser.add_argument("--suggest-merges", metavar="CSV",
+                        help="write duplicate-term groups and their slugs to a CSV file")
     parser.add_argument("--out", default=None,
                         help="write the report to a file")
     return parser
@@ -674,6 +705,16 @@ def main(argv=None):
         report = render_json(terms, attributes, findings, summary)
     else:
         report = render_text(terms, attributes, findings, summary)
+    if args.suggest_merges is not None:
+        try:
+            if same_file(args.suggest_merges, args.csv_file) or (
+                    args.out is not None and same_file(args.suggest_merges, args.out)):
+                print("error: merge suggestions need a separate output file", file=sys.stderr)
+                return 2
+            write_merge_suggestions(args.suggest_merges, terms)
+        except OSError as exc:
+            print("error: cannot write %s: %s" % (args.suggest_merges, exc), file=sys.stderr)
+            return 2
     if args.out is not None:
         try:
             with open(args.out, "w", encoding="utf-8") as handle:
