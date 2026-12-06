@@ -342,7 +342,7 @@ to a file.
 python3 -m unittest discover -s tests -v
 ```
 
-98 tests, all passing: date parsing, name normalization
+The suite covers date parsing, name normalization
 across case, separators, and plurals, count, flag, and
 scope parsing, header aliases and BOM handling, malformed
 rows, missing attributes, empty term names, duplicate
@@ -352,8 +352,8 @@ product attributes, attributes with no terms, invalid
 counts, flags, scopes, slugs, and dates, stale and future
 dates at and around the one-year boundary, summary counts
 and per-attribute rows, text and JSON output, and
-`--check` and `--strict` exit codes. The same 98 tests
-pass under pytest.
+`--check` and `--strict` exit codes. If pytest is installed,
+run the same suite with `python3 -m pytest -q`.
 
 ## License
 
