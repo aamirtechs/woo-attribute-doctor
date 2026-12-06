@@ -318,6 +318,7 @@ to a file.
   the same term name in two different attributes is fine.
   Inconsistent slugs and duplicate slugs are matched the
   same way.
+* Write `--suggest-merges` to a separate file. It must not be the input CSV or the report file selected with `--out`.
 * A bad date is an invalid-date error, and the row is
   still audited on the fields that did parse, so one bad
   date never hides the other problems on the term.
