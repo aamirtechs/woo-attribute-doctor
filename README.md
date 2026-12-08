@@ -275,8 +275,9 @@ With `--strict`, `--check` also fails on warnings.
 `examples/warnings-only.csv` has one term used on a
 single product, one per-product attribute, and one stale
 term, so it passes `--check` (exit 0) and fails
-`--check --strict` (exit 1). With a minimum of 5 products
-per term the thin terms drop out instead:
+`--check --strict` (exit 1). Setting `--min-products 5`
+warns about terms used on 2 to 4 products without
+removing them from the report or totals:
 
 ```bash
 python3 woo_attribute_doctor.py examples/sample.csv --as-of 2026-11-29 --min-products 5 --check
