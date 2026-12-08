@@ -144,9 +144,9 @@ Warnings, patterns worth investigating:
   product instead of shared globally, so the same terms
   are recreated on every product. Reported once per
   attribute.
-* `stale-term`: a term whose last modified date is over
-  a year before the `--as-of` date, so it may be
-  abandoned. A date exactly one year old passes.
+* `stale-term`: a term last modified at least 366 full
+  days before `--as-of`. Exactly 365 days does not trigger
+  this warning. The check uses elapsed days, not calendar years.
 * `missing-product-count`: a product count left empty, so
   the term was left out of the product totals. A count
   that is present but invalid is an `invalid-product-count`
