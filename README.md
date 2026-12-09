@@ -163,6 +163,7 @@ single-product terms, and attributes with no terms. The
 per-attribute term table shows scope, term count, total
 products, empty terms, and single-product terms for every
 attribute.
+Product totals sum the counts per term; a product counted under several terms contributes more than once.
 
 ## Usage
 
