@@ -329,9 +329,10 @@ to a file.
 * A term with no slug gets a missing-slug warning, not an
   invalid-slug error. A term with a present but invalid
   slug is an invalid-slug error.
-* An empty `visible` or `variation` flag is treated as
-  not recorded and gets no finding. An empty `scope` is
-  treated as global with a missing-scope warning.
+* For `visible` and `variation`, case and surrounding whitespace
+  are ignored. Empty or whitespace-only flags are treated as not
+  recorded and get no finding. An empty `scope` is treated as
+  global with a missing-scope warning.
 * A blank line in the file is skipped silently.
 * `--as-of` makes runs reproducible: without it, the
   stale-term and future-date checks compare against the
