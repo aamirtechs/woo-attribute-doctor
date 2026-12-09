@@ -320,6 +320,7 @@ to a file.
   Inconsistent slugs and duplicate slugs are matched the
   same way.
 * Write `--suggest-merges` to a separate file. It must not be the input CSV or the report file selected with `--out`.
+  If no duplicate groups are found, the export contains only the header row.
 * A bad date is an invalid-date error, and the row is
   still audited on the fields that did parse, so one bad
   date never hides the other problems on the term.
