@@ -58,8 +58,8 @@ column are skipped.
 
 `visible` and `variation` accept `yes`, `y`, `true`, `1`
 for true and `no`, `n`, `false`, `0` for false.
-`scope` accepts `global`, `shared`, or `taxonomy` for a
-shared global attribute, and `per-product`,
+`scope` accepts `global`, `shared`, `taxonomy`, or
+`site-wide` for a shared global attribute, and `per-product`,
 `per_product`, `per product`, `product`, or `local` for a
 per-product attribute. A `slug` must be lowercase letters
 and digits joined by single hyphens (`red`, `x-large`,
