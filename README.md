@@ -302,7 +302,7 @@ to a file.
 | `--json` | Emit JSON instead of text |
 | `--check` | Exit 1 if any error is found |
 | `--strict` | With --check, also exit 1 on warnings |
-| `--suggest-merges merges.csv` | Export duplicate groups, preserving the first spelling. Multiple alternate names or slugs in a group are separated by semicolons. |
+| `--suggest-merges merges.csv` | Export duplicate groups using the first spelling in CSV row order as the canonical term, regardless of product count. Multiple alternate names or slugs in a group are separated by semicolons. |
 | `--out` | Write the report to a file |
 
 ## Edge cases
