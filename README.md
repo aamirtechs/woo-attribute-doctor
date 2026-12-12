@@ -143,7 +143,8 @@ Warnings, patterns worth investigating:
 * `per-product-attribute`: an attribute defined per
   product instead of shared globally, so the same terms
   are recreated on every product. Reported once per
-  attribute.
+  attribute if any of its terms is per-product, even when
+  other terms in the same attribute are global.
 * `stale-term`: a term last modified at least 366 full
   days before `--as-of`. Exactly 365 days does not trigger
   this warning. The check uses elapsed days, not calendar years.
