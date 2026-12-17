@@ -85,8 +85,9 @@ the term is left out of the product totals. An empty
 `slug` means the term has no URL slug. An empty `scope`
 is treated as global. A term whose `last_modified` is
 more than 365 days before the `--as-of` date is stale. A
-term whose `last_modified` is after the `--as-of` date
-cannot be right.
+term whose `last_modified` is after the `--as-of` timestamp
+is flagged as `future-date`. A date-only `--as-of` means
+midnight UTC at the start of that date.
 
 ## What it checks
 
