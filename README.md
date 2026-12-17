@@ -44,6 +44,7 @@ python3 woo_attribute_doctor.py examples/sample.csv
 ## Input format
 
 A CSV export with a header row, one row per term.
+Column names are case-sensitive; surrounding whitespace is ignored.
 Columns used: `attribute_name` (or `attribute`, `name`),
 `term` (or `term_name`), `slug`, `product_count` (or
 `products`, `count`), `visible` (or `is_visible`),
