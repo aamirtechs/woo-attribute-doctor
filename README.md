@@ -304,7 +304,7 @@ to a file.
 | `--check` | Exit 1 if any error is found |
 | `--strict` | With --check, also exit 1 on warnings |
 | `--suggest-merges merges.csv` | Export duplicate groups, preserving the first spelling. Multiple alternate names or slugs in a group are separated by semicolons. |
-| `--out` | Write the report to a file |
+| `--out` | Write the report to a file, replacing its contents if it already exists. Use a path other than the input CSV. |
 
 ## Edge cases
 
